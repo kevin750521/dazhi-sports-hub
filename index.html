@@ -1931,6 +1931,7 @@
               oninput="renderActiveView()">
           </div>
           <div style="display:flex; gap:10px;">
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:.85rem"><input type="checkbox" id="chkHideFinished" checked onchange="renderActiveView()">隱藏已完賽賽程</label>
             <select class="filter-dropdown" id="sportFilter" onchange="renderActiveView()">
               <option value="全部">全部運動種類</option>
             </select>
@@ -2778,6 +2779,13 @@
       renderActiveView();
     }
 
+    function isFinishedSchedule(s) {
+      return !/尚未完賽|未完賽/.test(String(s.status || '')) && /已完賽|已結束|比賽結束/.test(String(s.status || ''));
+    }
+    function visibleSchedule(s) {
+      return !document.getElementById('chkHideFinished')?.checked || !isFinishedSchedule(s);
+    }
+
     function populateFilters() {
       const sportSelect = document.getElementById('sportFilter');
       const cur = sportSelect.value;
@@ -3434,6 +3442,7 @@
       } else {
         // 大直出賽賽程
         let list = schedules.filter(s => {
+          if (!visibleSchedule(s)) return false;
           const matchSearch = !search || s.tournament_name.toLowerCase().includes(search) || (s.sport && s.sport.toLowerCase().includes(search)) || s.division.toLowerCase().includes(search) || s.venue.toLowerCase().includes(search);
           const matchSport = sport === '全部' || s.sport.includes(sport);
           return matchSearch && matchSport;
@@ -3694,6 +3703,7 @@
       const displayTime = s => String(s.match_time || '').trim() || String(s.match_date || '').trim().split(' ').slice(1).join(' ');
 
       schedules.forEach(s => {
+        if (!visibleSchedule(s)) return;
         const time = displayTime(s);
         if (isRange(s.match_date) || isPlaceholder(time)) return;
         const key = toMMDD(s.match_date);
