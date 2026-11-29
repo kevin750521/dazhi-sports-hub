@@ -3681,24 +3681,32 @@
       }
     }
 
+    let calendarMonth = new Date();
+    function changeCalendarMonth(delta) {
+      calendarMonth = delta === 0 ? new Date() : new Date(calendarMonth.getFullYear(), calendarMonth.getMonth()+delta, 1);
+      renderCalendarView();
+    }
     function renderCalendarView() {
       const container = document.getElementById('contentContainer');
 
       // 月曆直接由目前 Supabase schedules 資料產生，不再使用寫死的靜態賽程。
       const displayedDates = [];
-      const start = new Date(2026, 9, 18);
-      const end = new Date(2026, 10, 7);
+      const start = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+      const end = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth()+1, 0);
+      start.setDate(start.getDate()-start.getDay());
+      end.setDate(end.getDate()+6-end.getDay());
       for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) displayedDates.push(new Date(d));
 
       const eventMap = {};
       const pad = n => String(n).padStart(2, '0');
+      const dateKey = d => `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`;
       const mmdd = d => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
       const isRange = v => /[～~]|\s至\s|\d\s*[-–—]\s*\d/.test(String(v || ''));
       const isPlaceholder = v => !String(v || '').trim() || /(待公告|待大會|待抽籤|待排定|待確認)/.test(String(v || ''));
       const dateBase = v => String(v || '').trim().split(' ')[0];
       const toMMDD = v => {
-        const m = dateBase(v).match(/^(?:\d{2,4})\/(\d{1,2})\/(\d{1,2})$/);
-        return m ? `${pad(+m[1])}/${pad(+m[2])}` : '';
+        const m = dateBase(v).match(/^(\d{2,4})[\/-](\d{1,2})[\/-](\d{1,2})$/);
+        return m ? `${+m[1]<1911?+m[1]+1911:+m[1]}/${pad(+m[2])}/${pad(+m[3])}` : '';
       };
       const displayTime = s => String(s.match_time || '').trim() || String(s.match_date || '').trim().split(' ').slice(1).join(' ');
 
@@ -3731,7 +3739,7 @@
 
       const cells = displayedDates.map(d => {
         const key = mmdd(d);
-        const events = eventMap[key] || [];
+        const events = eventMap[dateKey(d)] || [];
         const pills = events.map(s => {
           const [border,bg,color,icon] = eventStyle(s);
           const time = displayTime(s);
@@ -3749,7 +3757,8 @@
       container.innerHTML = `
         <div class="calendar-view-panel">
           <div style="text-align:center;font-weight:900;font-size:1.15rem;margin-bottom:12px;color:var(--navy-dark);">
-            📅 115 學年度 10 月 ～ 11 月 大直代表隊出賽賽程行事曆
+            📅 ${calendarMonth.getFullYear()} 年 ${calendarMonth.getMonth()+1} 月 大直代表隊出賽賽程行事曆
+            <div style="display:flex;justify-content:center;gap:8px;margin-top:8px"><button class="view-control-btn" onclick="changeCalendarMonth(-1)">‹ 上個月</button><button class="view-control-btn" onclick="changeCalendarMonth(0)">本月</button><button class="view-control-btn" onclick="changeCalendarMonth(1)">下個月 ›</button></div>
           </div>
           <div style="text-align:center;font-size:.72rem;color:#64748b;margin:-6px 0 10px;">僅顯示已有明確日期與時間的場次；資料直接同步自賽程資料庫</div>
           <div class="calendar-matrix">${headers}${cells}</div>
