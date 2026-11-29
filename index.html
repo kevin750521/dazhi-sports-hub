@@ -1086,6 +1086,17 @@
       line-height: 1.2;
     }
 
+    .cal-short-label { display:none; }
+    @media (max-width: 768px) {
+      .calendar-view-panel { padding: 8px; overflow: hidden; }
+      .calendar-view-panel .calendar-matrix { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; min-width: 0; width: 100%; }
+      .calendar-view-panel .cal-day-col { min-width:0; min-height:48px; padding:3px 2px !important; gap:3px; border-radius:4px; }
+      .calendar-view-panel .cal-num-badge { font-size:10px; }
+      .calendar-view-panel .cal-match-pill { padding:3px 2px; border-left-width:2px; font-size:10px; overflow-wrap:anywhere; line-height:1.2 !important; margin-bottom:2px !important; }
+      .cal-full-label { display:none; }
+      .cal-short-label { display:block; }
+    }
+
     /* 彈窗樣式 */
     .modal-backdrop {
       position: fixed;
@@ -3746,9 +3757,14 @@
           const division = String(s.division || '').replace(/級/g,'');
           const matchup = String(s.opponents_draw || '').replace(/⊕/g,'vs');
           const title = `${time}｜${division}｜${matchup}｜${s.venue || ''}`;
+          const basketball = String(s.sport || '').includes('籃球');
+          const team = (division.match(/高男|高女|國男|國女/) || [])[0];
+          const opponent = matchup.replace(/（[^）]*）|\([^)]*\)/g,'').split(/\s*vs\s*/i).map(x=>x.trim()).filter(x=>x && !x.includes('大直高中')).join(' vs ');
+          const shortLabel = basketball && team ? team+'籃'+(String(s.tournament_name||'').includes('聯賽')?'聯賽':String(s.tournament_name||'').includes('教育盃')?'教育盃':'')+'：'+(opponent||matchup) : String(s.sport||'').replace(/[^\u4e00-\u9fff]/g,'')+'：'+(opponent||division);
+          const safeLabel = shortLabel.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
           return `<div class="cal-match-pill" title="${title.replace(/"/g,'&quot;')}" style="border-left-color:${border};background:${bg};color:${color};white-space:normal;line-height:1.35;margin-bottom:5px;">
-            <div style="font-weight:900;">${icon} ${time}｜${division}</div>
-            <div style="font-size:.68rem;font-weight:700;">${matchup}</div>
+            <div class="cal-full-label"><div style="font-weight:900;">${icon} ${time}｜${division}</div><div style="font-size:.68rem;font-weight:700;">${matchup}</div></div>
+            <div class="cal-short-label"><strong>${time}</strong><div>${safeLabel}</div></div>
           </div>`;
         }).join('');
         return `<div class="cal-day-col"><span class="cal-num-badge">${key}</span>${pills}</div>`;
