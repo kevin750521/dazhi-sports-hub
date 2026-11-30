@@ -87,7 +87,7 @@ module.exports = (req, res) => {
     for (let d = new Date(gridStart); d <= gridEnd; d = addDays(d,1)) {
       const key = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
       const items = byDate[key] || [];
-      html += '<div class="cal-day-col"><span class="cal-num-badge">' + fmtMD(d) + '</span>';
+      html += '<div class="' + calendarDayClass(d) + '"><span class="cal-num-badge">' + fmtMD(d) + '</span>';
       items.forEach(s => {
         const style = sportStyle(s.sport);
         const time = String(s.match_time || '').trim();
