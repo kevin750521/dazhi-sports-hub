@@ -3784,7 +3784,7 @@
           const team = (division.match(/高男|高女|國男|國女/) || [])[0];
           const opponent = matchup.replace(/（[^）]*）|\([^)]*\)/g,'').split(/\s*vs\s*/i).map(x=>x.trim()).filter(x=>x && !x.includes('大直高中') && /^(?:[\u4e00-\u9fff]{1,14})(?:高中|國中|中學|高工|高商|實中|學校|家商|工農|大同|復興)$/.test(x)).join(' vs ');
           const eventName = sportName.includes('羽球') && /交流/.test(tournament) ? '羽球群組交流賽' : sportName.includes('桌球') && tournament.includes('教育盃') ? '桌球教育盃' : sportName.includes('籃球') && team ? team+'籃'+(tournament.includes('聯賽')?'聯賽':tournament.includes('教育盃')?'教育盃':'') : sportName+(tournament.includes('教育盃')?'教育盃':'');
-          const shortLabel = eventName + (opponent && eventName !== '羽球群組交流賽' ? '：'+opponent : '');
+          const shortLabel = eventName + (/暫定/.test(String(s.status||'')) ? '（暫定）' : (opponent && eventName !== '羽球群組交流賽' ? '：'+opponent : ''));
           const escapeCal = v => String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
           const safeLabel = escapeCal(shortLabel);
           const title = escapeCal(time+'｜'+shortLabel+'｜'+(s.venue||''));
