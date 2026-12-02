@@ -1074,6 +1074,12 @@
       border-color: #fecdd3;
     }
 
+    .cal-day-col.cal-today {
+      background: #fef3a0;
+      border-color: #eab308;
+    }
+    .cal-day-col.cal-today .cal-num-badge { color: #854d0e; }
+
     .cal-num-badge {
       font-weight: 800;
       font-size: 0.78rem;
@@ -3707,7 +3713,10 @@
     function calendarDayClass(date) {
       const key = String(date.getMonth()+1).padStart(2,'0') + '/' + String(date.getDate()).padStart(2,'0');
       const isDayOff = date.getDay() === 0 || date.getDay() === 6 || calendarHolidays[date.getFullYear()]?.has(key);
-      return 'cal-day-col' + (isDayOff ? ' cal-day-off' : '');
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+      const part = type => Number(today.find(p => p.type === type).value);
+      const isToday = date.getFullYear() === part('year') && date.getMonth()+1 === part('month') && date.getDate() === part('day');
+      return 'cal-day-col' + (isDayOff ? ' cal-day-off' : '') + (isToday ? ' cal-today' : '');
     }
 
     let calendarMonth = new Date();
