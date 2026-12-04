@@ -20,6 +20,8 @@
  *   DASHBOARD_URL (optional)
  */
 
+import crypto from 'node:crypto';
+
 const DEFAULT_DASHBOARD_URL = 'https://dazhi-sports-hub.vercel.app/';
 const TZ_OFFSET_MS = 8 * 60 * 60 * 1000;
 const LOOKAHEAD_DAYS = 7;
@@ -280,29 +282,49 @@ async function pushLine(messages) {
   }
 }
 
+export function verifyBearerToken(authHeader, expectedSecret) {
+  if (typeof authHeader !== 'string' || typeof expectedSecret !== 'string' || !expectedSecret) {
+    return false;
+  }
+  const expected = `Bearer ${expectedSecret}`;
+  const providedBuf = Buffer.from(authHeader, 'utf8');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  if (providedBuf.length !== expectedBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+}
+
+export async function executeMorningPush(res) {
+  const rows = await fetchSchedules();
+  const groups = groupMorningSchedules(rows);
+  const dashboardUrl = process.env.DASHBOARD_URL || DEFAULT_DASHBOARD_URL;
+  const messages = morningMessages(groups, dashboardUrl);
+
+  await pushLine(messages);
+
+  return res.status(200).json({
+    ok: true,
+    pushed: true,
+    windowDays: LOOKAHEAD_DAYS,
+    confirmedGroups: groups.length,
+    lineMessages: messages.length
+  });
+}
+
 export default async function handler(req, res) {
   try {
     const secret = process.env.CRON_SECRET || '';
-    if (secret && req.headers.authorization !== `Bearer ${secret}`) {
-      return res.status(401).json({ok:false, error:'Unauthorized'});
+    if (!secret) {
+      return res.status(503).json({ ok: false, error: 'Server misconfigured: CRON_SECRET is not set' });
+    }
+    if (!verifyBearerToken(req.headers?.authorization, secret)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized' });
     }
 
-    const rows = await fetchSchedules();
-    const groups = groupMorningSchedules(rows);
-    const dashboardUrl = process.env.DASHBOARD_URL || DEFAULT_DASHBOARD_URL;
-    const messages = morningMessages(groups, dashboardUrl);
-
-    await pushLine(messages);
-
-    return res.status(200).json({
-      ok:true,
-      pushed:true,
-      windowDays:LOOKAHEAD_DAYS,
-      confirmedGroups:groups.length,
-      lineMessages:messages.length
-    });
+    return await executeMorningPush(res);
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ok:false, error:err?.message || String(err)});
+    return res.status(500).json({ ok: false, error: err?.message || String(err) });
   }
 }
