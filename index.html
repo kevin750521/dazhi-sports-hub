@@ -3729,27 +3729,23 @@
 
       // 月曆直接由目前 Supabase schedules 資料產生，不再使用寫死的靜態賽程。
       const displayedDates = [];
-      const start = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
-      const end = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth()+1, 0);
-      start.setDate(start.getDate()-start.getDay());
-      end.setDate(end.getDate()+6-end.getDay());
+      const start = new Date(2026, 9, 18);
+      const end = new Date(2026, 10, 7);
       for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) displayedDates.push(new Date(d));
 
       const eventMap = {};
       const pad = n => String(n).padStart(2, '0');
-      const dateKey = d => `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`;
       const mmdd = d => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
       const isRange = v => /[～~]|\s至\s|\d\s*[-–—]\s*\d/.test(String(v || ''));
       const isPlaceholder = v => !String(v || '').trim() || /(待公告|待大會|待抽籤|待排定|待確認)/.test(String(v || ''));
       const dateBase = v => String(v || '').trim().split(' ')[0];
       const toMMDD = v => {
-        const m = dateBase(v).match(/^(\d{2,4})[\/-](\d{1,2})[\/-](\d{1,2})$/);
-        return m ? `${+m[1]<1911?+m[1]+1911:+m[1]}/${pad(+m[2])}/${pad(+m[3])}` : '';
+        const m = dateBase(v).match(/^(?:\d{2,4})\/(\d{1,2})\/(\d{1,2})$/);
+        return m ? `${pad(+m[1])}/${pad(+m[2])}` : '';
       };
       const displayTime = s => String(s.match_time || '').trim() || String(s.match_date || '').trim().split(' ').slice(1).join(' ');
 
       schedules.forEach(s => {
-        if (!visibleSchedule(s)) return;
         const time = displayTime(s);
         if (isRange(s.match_date) || isPlaceholder(time)) return;
         const key = toMMDD(s.match_date);
@@ -3762,12 +3758,7 @@
 
       function eventStyle(s) {
         const sport = String(s.sport || '');
-        if (sport.includes('籃球')) {
-          const division = String(s.division || '');
-          if (String(s.tournament_name || '').includes('聯賽') && division.includes('高女')) return ['#db2777','#fce7f3','#9d174d','🏀'];
-          if (String(s.tournament_name || '').includes('聯賽') && division.includes('國女')) return ['#ea580c','#ffedd5','#9a3412','🏀'];
-          return ['#1d4ed8','#eff6ff','#1e3a8a','🏀'];
-        }
+        if (sport.includes('籃球')) return ['#1d4ed8','#eff6ff','#1e3a8a','🏀'];
         if (sport.includes('排球')) return ['#7c3aed','#f5f3ff','#6d28d9','🏐'];
         if (sport.includes('擊劍')) return ['#16a34a','#f0fdf4','#14532d','🤺'];
         if (sport.includes('空手道')) return ['#9333ea','#faf5ff','#7e22ce','🥋'];
@@ -3782,36 +3773,25 @@
 
       const cells = displayedDates.map(d => {
         const key = mmdd(d);
-        const events = eventMap[dateKey(d)] || [];
+        const events = eventMap[key] || [];
         const pills = events.map(s => {
           const [border,bg,color,icon] = eventStyle(s);
           const time = displayTime(s);
           const division = String(s.division || '').replace(/級/g,'');
           const matchup = String(s.opponents_draw || '').replace(/⊕/g,'vs');
-          const sportName = String(s.sport||'').replace(/[^\u4e00-\u9fff]/g,'');
-          const tournament = String(s.tournament_name||'');
-          const team = (division.match(/高男|高女|國男|國女/) || [])[0];
-          const opponent = matchup.replace(/（[^）]*）|\([^)]*\)/g,'').split(/\s*vs\s*/i).map(x=>x.trim()).filter(x=>x && !x.includes('大直高中') && /^(?:[\u4e00-\u9fff]{1,14})(?:高中|國中|中學|高工|高商|實中|學校|家商|工農|大同|復興)$/.test(x)).join(' vs ');
-          const tableGroup = (division.includes('高中')?'高':division.includes('國中')?'國':'') + (division.includes('男')?'男':division.includes('女')?'女':'');
-          const tableEvent = (division.match(/混合雙打|單打|雙打|團體/) || [''])[0];
-          const eventName = sportName.includes('羽球') && /交流/.test(tournament) ? '羽球群組交流賽' : sportName.includes('桌球') && tournament.includes('教育盃') ? '桌球教育盃'+(tableGroup || tableEvent ? '－'+tableGroup+tableEvent : '') : sportName.includes('籃球') && team ? team+'籃'+(tournament.includes('聯賽')?'聯賽':tournament.includes('教育盃')?'教育盃':'') : sportName+(tournament.includes('教育盃')?'教育盃':'');
-          const shortLabel = eventName + (/暫定/.test(String(s.status||'')) ? '（暫定）' : (opponent && eventName !== '羽球群組交流賽' ? '：'+opponent : ''));
-          const escapeCal = v => String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-          const safeLabel = escapeCal(shortLabel);
-          const title = escapeCal(time+'｜'+shortLabel+'｜'+(s.venue||''));
-          return `<div class="cal-match-pill" title="${title}" style="border-left-color:${border};background:${bg};color:${color};white-space:normal;line-height:1.35;margin-bottom:5px;">
-            <div class="cal-full-label"><div style="font-weight:900;">${time}</div><div style="font-size:.68rem;font-weight:700;">${safeLabel}</div></div>
-            <div class="cal-short-label"><strong>${time}</strong><div>${safeLabel}</div></div>
+          const title = `${time}｜${division}｜${matchup}｜${s.venue || ''}`;
+          return `<div class="cal-match-pill" title="${title.replace(/"/g,'&quot;')}" style="border-left-color:${border};background:${bg};color:${color};white-space:normal;line-height:1.35;margin-bottom:5px;">
+            <div style="font-weight:900;">${icon} ${time}｜${division}</div>
+            <div style="font-size:.68rem;font-weight:700;">${matchup}</div>
           </div>`;
         }).join('');
-        return `<div class="${calendarDayClass(d)}"><span class="cal-num-badge">${key}</span>${pills}</div>`;
+        return `<div class="cal-day-col"><span class="cal-num-badge">${key}</span>${pills}</div>`;
       }).join('');
 
       container.innerHTML = `
         <div class="calendar-view-panel">
           <div style="text-align:center;font-weight:900;font-size:1.15rem;margin-bottom:12px;color:var(--navy-dark);">
-            📅 ${calendarMonth.getFullYear()} 年 ${calendarMonth.getMonth()+1} 月 大直代表隊出賽賽程行事曆
-            <div style="display:flex;justify-content:center;gap:8px;margin-top:8px"><button class="view-control-btn" onclick="changeCalendarMonth(-1)">‹ 上個月</button><button class="view-control-btn" onclick="changeCalendarMonth(0)">本月</button><button class="view-control-btn" onclick="changeCalendarMonth(1)">下個月 ›</button></div>
+            📅 115 學年度 10 月 ～ 11 月 大直代表隊出賽賽程行事曆
           </div>
           <div style="text-align:center;font-size:.72rem;color:#64748b;margin:-6px 0 10px;">僅顯示已有明確日期與時間的場次；資料直接同步自賽程資料庫</div>
           <div class="calendar-matrix">${headers}${cells}</div>
