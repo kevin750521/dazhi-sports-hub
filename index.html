@@ -2687,6 +2687,15 @@
           });
           console.warn('教育盃羽球未出現在公開賽程資料，使用正式報名表與規程補足區間摘要');
         }
+        // 套用本機尚未同步完成的狀態覆寫，避免重新整理後跳回舊狀態
+        const regOverrides = JSON.parse(localStorage.getItem('dazhi_reg_overrides') || '{}');
+        tData.forEach(t => {
+          if (regOverrides[t.id]) t.registration_status = regOverrides[t.id];
+        });
+        const schedOverrides = JSON.parse(localStorage.getItem('dazhi_schedule_overrides') || '{}');
+        sData.forEach(s => {
+          if (schedOverrides[s.id]) s.status = schedOverrides[s.id];
+        });
         tournaments = tData;
         schedules = sData;
         localStorage.setItem('dazhi_tournaments', JSON.stringify(tournaments));
@@ -2712,20 +2721,79 @@
     // 報名狀態切換 (Requirement 1)
     // ========================================================
     async function updateRegistrationIntent(id, newStatus) {
-      const t = tournaments.find(item => item.id === id);
+      const t = tournaments.find(item => String(item.id) === String(id));
       if (!t) return;
       t.registration_status = newStatus;
       localStorage.setItem('dazhi_tournaments', JSON.stringify(tournaments));
 
+      const overrides = JSON.parse(localStorage.getItem('dazhi_reg_overrides') || '{}');
+      overrides[t.id] = newStatus;
+      localStorage.setItem('dazhi_reg_overrides', JSON.stringify(overrides));
+
+      let synced = false;
       if (supabaseClient) {
         try {
-          await supabaseClient.from('tournaments').update({ registration_status: newStatus }).eq('id', id);
+          const { data, error } = await supabaseClient
+            .from('tournaments')
+            .update({ registration_status: newStatus })
+            .eq('id', t.id)
+            .select('id, registration_status');
+          if (!error && data && data.length > 0) {
+            synced = true;
+            delete overrides[t.id];
+            localStorage.setItem('dazhi_reg_overrides', JSON.stringify(overrides));
+          } else {
+            console.warn('推播報名意向失敗:', error || 'no rows updated');
+          }
         } catch (e) {
           console.warn('推播報名意向失敗:', e);
         }
       }
 
-      showToast(`已將「${t.name.substring(0, 10)}...」標記為【${newStatus}】！`);
+      showToast(`已將「${t.name.substring(0, 12)}」標記為【${newStatus}】${synced ? '（已同步雲端）' : '（已暫存本機）'}`);
+      updateMetrics();
+      renderActiveView();
+    }
+
+    // ========================================================
+    // 大直出賽賽程：標記「完成」或「不追蹤」
+    // ========================================================
+    async function updateScheduleTracking(ids, label) {
+      const idList = Array.isArray(ids) ? ids : [ids];
+      const newStatus = label === '不追蹤' ? '不追蹤' : '已完賽';
+      const overrides = JSON.parse(localStorage.getItem('dazhi_schedule_overrides') || '{}');
+      let updatedCount = 0;
+
+      for (const rawId of idList) {
+        const s = schedules.find(item => String(item.id) === String(rawId));
+        if (!s) continue;
+        s.status = newStatus;
+        overrides[s.id] = newStatus;
+        updatedCount++;
+      }
+      localStorage.setItem('dazhi_schedule_overrides', JSON.stringify(overrides));
+
+      let synced = false;
+      if (supabaseClient && updatedCount > 0) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('schedules')
+            .update({ status: newStatus })
+            .in('id', idList)
+            .select('id');
+          if (!error && data && data.length > 0) {
+            synced = true;
+            data.forEach(r => delete overrides[r.id]);
+            localStorage.setItem('dazhi_schedule_overrides', JSON.stringify(overrides));
+          } else {
+            console.warn('更新賽程狀態失敗:', error || 'no rows updated');
+          }
+        } catch (e) {
+          console.warn('更新賽程狀態失敗:', e);
+        }
+      }
+
+      showToast(`已標記 ${updatedCount} 筆賽程為【${label}】${synced ? '（已同步雲端）' : '（已暫存本機）'}`);
       updateMetrics();
       renderActiveView();
     }
@@ -2802,7 +2870,7 @@
     }
 
     function isFinishedSchedule(s) {
-      return !/尚未完賽|未完賽/.test(String(s.status || '')) && /已完賽|已結束|比賽結束/.test(String(s.status || ''));
+      return !/尚未完賽|未完賽/.test(String(s.status || '')) && /已完成|已完賽|已結束|比賽結束|不追蹤/.test(String(s.status || ''));
     }
     function visibleSchedule(s) {
       return !document.getElementById('chkHideFinished')?.checked || !isFinishedSchedule(s);
@@ -3532,7 +3600,11 @@
                     <div class="detail-item"><span class="detail-val">🎯 ${s.opponents_draw || '尚未抽籤 / 對戰待確認'}</span></div>
                     <div class="detail-item"><span class="detail-val">📍 ${s.venue || '場地待確認'}</span></div>
                     <div class="detail-item"><span class="detail-val">🏆 ${s.advancement_rule || '-'}</span></div>
-                    <button class="btn-detail-outline" style="padding:4px 7px;font-size:.72rem;margin-top:5px" onclick="openMatchResultModal(${s.id})">🏆 成績／晉級</button>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                      <button class="btn-detail-outline" style="padding:4px 8px;font-size:.72rem;" onclick="openMatchResultModal(${s.id})">🏆 成績／晉級</button>
+                      <button class="btn-detail-outline" style="padding:4px 8px;font-size:.72rem;border-color:#10b981;color:#047857;" onclick="updateScheduleTracking(${s.id}, '完成')">✅ 完成</button>
+                      <button class="btn-detail-outline" style="padding:4px 8px;font-size:.72rem;border-color:#94a3b8;color:#475569;" onclick="updateScheduleTracking(${s.id}, '不追蹤')">🚫 不追蹤</button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3592,7 +3664,11 @@
                       </div>
                       <div style="font-size:0.86rem; font-weight:800; color:#1e3a8a;">🎯 ${s.opponents_draw || '對戰待確認'}</div>
                       <div style="font-size:0.76rem; color:#475569; margin-top:3px;">📍 ${s.venue || '場地待確認'}</div>
-                      <button class="btn-detail-outline" style="padding:4px 7px;font-size:.72rem;margin-top:5px" onclick="openMatchResultModal(${s.id})">🏆 成績／晉級</button>
+                      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                      <button class="btn-detail-outline" style="padding:4px 8px;font-size:.72rem;" onclick="openMatchResultModal(${s.id})">🏆 成績／晉級</button>
+                      <button class="btn-detail-outline" style="padding:4px 8px;font-size:.72rem;border-color:#10b981;color:#047857;" onclick="updateScheduleTracking(${s.id}, '完成')">✅ 完成</button>
+                      <button class="btn-detail-outline" style="padding:4px 8px;font-size:.72rem;border-color:#94a3b8;color:#475569;" onclick="updateScheduleTracking(${s.id}, '不追蹤')">🚫 不追蹤</button>
+                    </div>
                     </div>
                   `).join('')}
                 </section>
@@ -3620,8 +3696,12 @@
                     ${divisionBlocks}
                   </div>
                 </div>
-                <div class="card-action-footer" style="justify-content:flex-end; margin-top:12px;">
+                <div class="card-action-footer" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px;">
                   <span style="font-size:0.74rem; color:#64748b; font-weight:700;">共 ${divisions.size} 個組別・${preciseRows.length} 場明確賽程</span>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="btn-detail-outline" style="padding:5px 10px;font-size:.75rem;border-color:#10b981;color:#047857;" onclick="updateScheduleTracking([${preciseRows.map(r => r.id).join(',')}], '完成')">✅ 完成</button>
+                    <button class="btn-detail-outline" style="padding:5px 10px;font-size:.75rem;border-color:#94a3b8;color:#475569;" onclick="updateScheduleTracking([${preciseRows.map(r => r.id).join(',')}], '不追蹤')">🚫 不追蹤</button>
+                  </div>
                 </div>
               </div>
             `;
