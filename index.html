@@ -2874,6 +2874,11 @@
     function isFinishedSchedule(s) {
       return !/尚未完賽|未完賽/.test(String(s.status || '')) && /已完成|已完賽|已結束|比賽結束|不追蹤/.test(String(s.status || ''));
     }
+    function scheduleDateLabel(s) {
+      const d = String(s.match_date || '').trim();
+      const t = String(s.match_time || '').trim();
+      return (d || '日期待確認') + (/\d{1,2}:\d{2}/.test(d) ? '' : ' ' + (t || '時間待定'));
+    }
     function visibleSchedule(s) {
       return !document.getElementById('chkHideFinished')?.checked || !isFinishedSchedule(s);
     }
@@ -3535,7 +3540,7 @@
         // 大直出賽賽程
         let list = schedules.filter(s => {
           if (!visibleSchedule(s)) return false;
-          const matchSearch = !search || s.tournament_name.toLowerCase().includes(search) || (s.sport && s.sport.toLowerCase().includes(search)) || s.division.toLowerCase().includes(search) || s.venue.toLowerCase().includes(search);
+          const matchSearch = !search || [s.tournament_name,s.sport,s.division,s.venue].some(v => String(v || '').toLowerCase().includes(search));
           const matchSport = sport === '全部' || s.sport.includes(sport);
           return matchSearch && matchSport;
         });
@@ -3550,13 +3555,7 @@
             return;
           }
 
-          const hasPreciseDateTime = s => {
-            const d = String(s.match_date || '');
-            const t = String(s.match_time || '');
-            if (/[～~至]/.test(d)) return false;
-            if (/待公告|待抽籤|待排定|待確認|未定/.test(t)) return false;
-            return /\b([01]?\d|2[0-3]):[0-5]\d\b/.test(d) || /\b([01]?\d|2[0-3]):[0-5]\d\b/.test(t);
-          };
+          const hasPreciseDateTime = s => /^\d{2,4}[\/-]\d{1,2}[\/-]\d{1,2}(?:\s+\d{1,2}:\d{2})?$/.test(String(s.match_date || '').trim());
 
           const groupedCompetitions = new Map();
           list.forEach(s => {
@@ -3597,7 +3596,7 @@
                     <span style="margin-top:2px;">👥</span>
                     <div style="flex:1;"><strong>${s.division || '組別待確認'}</strong></div>
                   </div>
-                  <div class="card-date-chip"><span>📅</span> ${s.match_date || '日期待確認'}</div>
+                  <div class="card-date-chip"><span>📅</span> ${scheduleDateLabel(s)}</div>
                   <div class="card-details-box">
                     <div class="detail-item"><span class="detail-val">🎯 ${s.opponents_draw || '尚未抽籤 / 對戰待確認'}</span></div>
                     <div class="detail-item"><span class="detail-val">📍 ${s.venue || '場地待確認'}</span></div>
@@ -3661,7 +3660,7 @@
                   ${divisionRows.map((s, idx) => `
                     <div style="padding:9px 0; ${idx ? 'border-top:1px solid #e2e8f0;' : ''}">
                       <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
-                        <strong style="color:#0f172a;">📅 ${s.match_date || ''}</strong>
+                        <strong style="color:#0f172a;">📅 ${scheduleDateLabel(s)}</strong>
                         ${s.status ? `<span style="font-size:0.68rem; font-weight:800; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:999px; padding:2px 7px;">${s.status}</span>` : ''}
                       </div>
                       <div style="font-size:0.86rem; font-weight:800; color:#1e3a8a;">🎯 ${s.opponents_draw || '對戰待確認'}</div>
@@ -3707,6 +3706,7 @@
                 </div>
               </div>
             `;
+            rows.filter(s => !hasPreciseDateTime(s)).forEach(s => { html += compactCard(s); });
           });
 
           html += '</div>';
@@ -3753,7 +3753,7 @@
                 <td style="max-width:260px; font-size:0.8rem; font-weight:600;">
                   ${renderDivisionTableHtml(s, true)}
                 </td>
-                <td>${s.match_date}</td>
+                <td>${scheduleDateLabel(s)}</td>
                 <td>${s.venue}</td>
                 <td style="max-width:280px; font-weight:700; color:#0f172a; line-height:1.4;">
                   <div>${s.opponents_draw}</div>
