@@ -3833,7 +3833,7 @@
       schedules.forEach(s => {
         if (!visibleSchedule(s)) return;
         const time = displayTime(s);
-        if (isRange(s.match_date) || isPlaceholder(time)) return;
+        if (isRange(s.match_date)) return;
         const key = toMMDD(s.match_date);
         if (!key) return;
         if (!eventMap[key]) eventMap[key] = [];
@@ -3867,7 +3867,8 @@
         const events = eventMap[dateKey(d)] || [];
         const pills = events.map(s => {
           const [border,bg,color,icon] = eventStyle(s);
-          const time = displayTime(s);
+          const rawTime = displayTime(s);
+          const time = isPlaceholder(rawTime) ? '時間待定' : rawTime;
           const division = String(s.division || '').replace(/級/g,'');
           const matchup = String(s.opponents_draw || '').replace(/⊕/g,'vs');
           const sportName = String(s.sport||'').replace(/[^\u4e00-\u9fff]/g,'');
@@ -3895,7 +3896,7 @@
             📅 ${calendarMonth.getFullYear()} 年 ${calendarMonth.getMonth()+1} 月 大直代表隊出賽賽程行事曆
             <div style="display:flex;justify-content:center;gap:8px;margin-top:8px"><button class="view-control-btn" onclick="changeCalendarMonth(-1)">‹ 上個月</button><button class="view-control-btn" onclick="changeCalendarMonth(0)">本月</button><button class="view-control-btn" onclick="changeCalendarMonth(1)">下個月 ›</button></div>
           </div>
-          <div style="text-align:center;font-size:.72rem;color:#64748b;margin:-6px 0 10px;">僅顯示已有明確日期與時間的場次；資料直接同步自賽程資料庫</div>
+          <div style="text-align:center;font-size:.72rem;color:#64748b;margin:-6px 0 10px;">顯示已有明確日期的場次；未定時間標示為時間待定；資料直接同步自賽程資料庫</div>
           <div class="calendar-matrix">${headers}${cells}</div>
         </div>`;
     }
