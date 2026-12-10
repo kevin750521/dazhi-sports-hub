@@ -10,9 +10,15 @@
     body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei",sans-serif;background:#fff;color:#0f172a}
     .wrap{max-width:1600px;margin:0 auto;padding:10px}
     .head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}
-    h1{font-size:1.35rem;margin:0 0 4px;font-weight:900}
+    h1{font-size:1.35rem;margin:0 0 4px;font-weight:900;display:flex;align-items:center;flex-wrap:wrap;gap:2px}
     .title-link{color:inherit;text-decoration:none}
     .title-link:hover{text-decoration:underline;text-underline-offset:4px}
+    .title-sep{color:#94a3b8;font-weight:700;margin:0 2px}
+    .top-tab{background:none;border:0;padding:2px 6px 4px;margin:0;font:inherit;font-weight:900;color:#64748b;cursor:pointer;border-bottom:3px solid transparent;border-radius:4px 4px 0 0;transition:color .15s,border-color .15s,background .15s}
+    .top-tab:hover{color:#0f172a;background:#f8fafc}
+    .top-tab.active{color:#1d4ed8;border-bottom-color:#2563eb}
+    .tab-count{font-size:.78rem;font-weight:800;margin-left:4px;padding:1px 6px;border-radius:999px;background:#e2e8f0;color:#475569;vertical-align:middle}
+    .top-tab.active .tab-count{background:#dbeafe;color:#1d4ed8}
     .sub{font-size:.82rem;color:#64748b}
     .filter-header{cursor:default;min-width:93px;white-space:normal}
     .filter-header label{display:block;margin-bottom:5px;font-size:.78rem;font-weight:900}
@@ -74,7 +80,9 @@
 <div class="wrap">
   <div class="head">
     <div>
-      <h1><a class="title-link" href="https://dazhi-sports-hub.vercel.app/announcement-schedule" target="_blank" rel="noopener noreferrer">臺北市立大直高級中學｜運動賽事公告</a></h1>
+      <h1>
+        <a class="title-link" href="https://dazhi-sports-hub.vercel.app/announcement-schedule" target="_blank" rel="noopener noreferrer">臺北市立大直高級中學</a><span class="title-sep">｜</span><button type="button" id="tabActive" class="top-tab active" role="tab" aria-selected="true">運動賽事公告<span class="tab-count" id="cntActive">0</span></button><span class="title-sep">｜</span><button type="button" id="tabFinished" class="top-tab" role="tab" aria-selected="false">已完賽賽事及成績紀錄<span class="tab-count" id="cntFinished">0</span></button>
+      </h1>
       <div class="sub">賽程資料自動同步；使用運動種類與時程狀態篩選，點欄名可排序。</div>
     </div>
 
@@ -119,7 +127,7 @@
 const SUPABASE_URL='https://hdxrublbpaptthmflnrn.supabase.co';
 const SUPABASE_KEY='sb_publishable_n3ONLlgwYQ0TAOcxkKoNhg_ZwL6M9wP';
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY) || null;
-let rows=[], sortKey='match_date', sortDir=1;
+let rows=[], sortKey='match_date', sortDir=1, activeTab='active';
 const keys=['sport','tournament_name','division','match_date','venue','opponents_draw','advancement_rule','status','athletes'];
 const tbody=document.querySelector('tbody');
 const tableScroller=document.getElementById('tableScroller');
@@ -300,12 +308,26 @@ function rowPriority(r){
   return date>=today?0:1;
 }
 function sortDateTime(r){const d=norm(r.match_date);const t=norm(r.match_time);return d.includes(':')?d.slice(d.search(/\d\d:\d\d/)):t}
+function setActiveTab(tab){
+  activeTab=tab==='finished'?'finished':'active';
+  const isFin=activeTab==='finished';
+  const tAct=document.getElementById('tabActive'), tFin=document.getElementById('tabFinished');
+  tAct.classList.toggle('active',!isFin); tAct.setAttribute('aria-selected',String(!isFin));
+  tFin.classList.toggle('active',isFin); tFin.setAttribute('aria-selected',String(isFin));
+  const stageSel=document.getElementById('stage');
+  stageSel.value='';
+  stageSel.disabled=isFin;
+  render();
+}
 function filtered(){
   const q=norm(document.getElementById('q').value).toLowerCase();
   const sp=document.getElementById('sport').value,stage=document.getElementById('stage').value;
   return rows.filter(r=>{
+    const done=isCompleted(r);
+    if(activeTab==='finished'&&!done)return false;
+    if(activeTab==='active'&&done)return false;
     if(sp&&sportName(r.sport)!==sp)return false;
-    if(stage&&stageOf(r)!==stage)return false;
+    if(activeTab==='active'&&stage&&stageOf(r)!==stage)return false;
     if(q&&!keys.some(k=>norm(k==='athletes'?rosterText(r):r[k]).toLowerCase().includes(q)))return false;
     return true;
   }).sort((a,b)=>{
@@ -329,8 +351,14 @@ function filtered(){
   })
 }
 function render(){
+  const finishedTotal=rows.filter(isCompleted).length;
+  const activeTotal=rows.length-finishedTotal;
+  document.getElementById('cntActive').textContent=String(activeTotal);
+  document.getElementById('cntFinished').textContent=String(finishedTotal);
   const data=filtered();
-  document.getElementById('filterState').textContent='顯示 '+data.length+' 筆／共 '+rows.length+' 筆賽程（已完賽排在最後，依時間倒序）';
+  document.getElementById('filterState').textContent=activeTab==='finished'
+    ?'已完賽賽事及成績紀錄：顯示 '+data.length+' 筆／共 '+finishedTotal+' 筆（依時間倒序，最近期顯示於最上端）'
+    :'運動賽事公告：顯示 '+data.length+' 筆／共 '+activeTotal+' 筆未完賽賽程';
   tbody.innerHTML=data.length?data.map(r=>`<tr class="${isCompleted(r)?'completed':''}">
     <td><span class="sport">${esc(sportLabel(r.sport))}</span></td>
     <td title="${esc(r.tournament_name)}"><strong class="cell-brief">${esc(briefTournament(r.tournament_name))}</strong></td>
@@ -405,9 +433,14 @@ async function load(){
   }
 }
 
+document.getElementById('tabActive').addEventListener('click',()=>setActiveTab('active'));
+document.getElementById('tabFinished').addEventListener('click',()=>setActiveTab('finished'));
 document.getElementById('q').addEventListener('input',render);
 document.getElementById('sport').addEventListener('change',render);
-document.getElementById('stage').addEventListener('change',render);
+document.getElementById('stage').addEventListener('change',e=>{
+  if(e.target.value==='finished'){setActiveTab('finished');return;}
+  render();
+});
 document.querySelectorAll('th[data-k]').forEach(th=>th.addEventListener('click',()=>{
   const k=th.dataset.k;
   if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1}
