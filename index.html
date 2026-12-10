@@ -3568,10 +3568,27 @@
             groupedCompetitions.get(groupKey).rows.push(s);
           });
 
-          const sortRows = rows => rows.slice().sort((a, b) =>
-            String(a.match_date || '').localeCompare(String(b.match_date || ''), 'zh-Hant', { numeric:true }) ||
-            String(a.match_time || '').localeCompare(String(b.match_time || ''), 'zh-Hant', { numeric:true })
-          );
+          const scheduleDateKey = s => {
+            const m = String(s.match_date || '').trim().split(' ')[0].match(/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/);
+            if (!m) return 99999999;
+            let y = Number(m[1]);
+            if (y < 1911) y += 1911;
+            return y * 10000 + Number(m[2]) * 100 + Number(m[3]);
+          };
+
+          const sortRows = rows => rows.slice().sort((a, b) => {
+            const finA = isFinishedSchedule(a), finB = isFinishedSchedule(b);
+            if (finA !== finB) return finA ? 1 : -1;
+            const da = scheduleDateKey(a), db = scheduleDateKey(b);
+            if (finA && finB) {
+              if (da === 99999999 && db !== 99999999) return 1;
+              if (db === 99999999 && da !== 99999999) return -1;
+              if (da !== db) return db - da;
+              return String(b.match_time || '').localeCompare(String(a.match_time || ''), 'zh-Hant', { numeric:true });
+            }
+            if (da !== db) return da - db;
+            return String(a.match_time || '').localeCompare(String(b.match_time || ''), 'zh-Hant', { numeric:true });
+          });
 
           const compactCard = s => {
             const visual = getSportVisual(s.sport);
@@ -3736,7 +3753,27 @@
                 </thead>
                 <tbody>
           `;
-          list.forEach(s => {
+          const sortedTableList = list.slice().sort((a, b) => {
+            const finA = isFinishedSchedule(a), finB = isFinishedSchedule(b);
+            if (finA !== finB) return finA ? 1 : -1;
+            const getKey = s => {
+              const m = String(s.match_date || '').trim().split(' ')[0].match(/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/);
+              if (!m) return 99999999;
+              let y = Number(m[1]);
+              if (y < 1911) y += 1911;
+              return y * 10000 + Number(m[2]) * 100 + Number(m[3]);
+            };
+            const da = getKey(a), db = getKey(b);
+            if (finA && finB) {
+              if (da === 99999999 && db !== 99999999) return 1;
+              if (db === 99999999 && da !== 99999999) return -1;
+              if (da !== db) return db - da;
+              return String(b.match_time || '').localeCompare(String(a.match_time || ''), 'zh-Hant', { numeric:true });
+            }
+            if (da !== db) return da - db;
+            return String(a.match_time || '').localeCompare(String(b.match_time || ''), 'zh-Hant', { numeric:true });
+          });
+          sortedTableList.forEach(s => {
             const visual = getSportVisual(s.sport);
             const coreTitle = extractCoreTournamentName(s.tournament_name, s.sport);
             html += `

@@ -314,7 +314,13 @@ function filtered(){
     let av=sortKey==='athletes'?rosterText(a):a[sortKey],bv=sortKey==='athletes'?rosterText(b):b[sortKey];
     if(sortKey==='match_date'){
       const da=dateKey(av),db=dateKey(bv);
-      // 未來比賽依日期近到遠；歷史未標記場次依最近到最遠；已完賽永遠放最後。
+      // 未來比賽依日期近到遠；歷史未標記與已完賽場次皆依時間倒序（最近期顯示於最上端）；已完賽仍排在未完賽之後。
+      if(groupA===3){
+        if(da===99999999&&db!==99999999)return 1;
+        if(db===99999999&&da!==99999999)return -1;
+        if(da!==db)return db-da;
+        return sortDateTime(b).localeCompare(sortDateTime(a),'zh-Hant',{numeric:true});
+      }
       const dir=groupA===0?1:groupA===1?-1:sortDir;
       if(da!==db)return (da-db)*dir;
       return sortDateTime(a).localeCompare(sortDateTime(b),'zh-Hant',{numeric:true})*dir;
@@ -324,7 +330,7 @@ function filtered(){
 }
 function render(){
   const data=filtered();
-  document.getElementById('filterState').textContent='顯示 '+data.length+' 筆／共 '+rows.length+' 筆賽程（已完賽排在最後）';
+  document.getElementById('filterState').textContent='顯示 '+data.length+' 筆／共 '+rows.length+' 筆賽程（已完賽排在最後，依時間倒序）';
   tbody.innerHTML=data.length?data.map(r=>`<tr class="${isCompleted(r)?'completed':''}">
     <td><span class="sport">${esc(sportLabel(r.sport))}</span></td>
     <td title="${esc(r.tournament_name)}"><strong class="cell-brief">${esc(briefTournament(r.tournament_name))}</strong></td>
