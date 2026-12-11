@@ -53,6 +53,21 @@
     .foot{font-size:.72rem;color:#94a3b8;margin-top:8px;text-align:right}
     .scroll-hint{display:block;font-size:.72rem;color:#64748b;margin:0 0 4px;text-align:right}
     .cell-brief{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-clamp:2}
+    .mobile-controls{display:none;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+    .mobile-controls select,.mobile-controls input{border:1px solid #cbd5e1;border-radius:8px;padding:7px 9px;font-size:.82rem;background:#fff;color:#0f172a}
+    .mobile-controls select{flex:1 1 110px;font-weight:700}
+    .mobile-controls input{flex:2 1 150px;min-width:0}
+    .mobile-cards{display:none;flex-direction:column;gap:8px}
+    .m-card{border:1px solid #dbe3ee;border-radius:12px;padding:10px 12px;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.05)}
+    .m-card.completed{background:#f8fafc;border-color:#e2e8f0}
+    .m-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+    .m-card-date{font-size:.86rem;font-weight:900;color:#0f172a;margin-bottom:3px;display:flex;align-items:center;gap:5px}
+    .m-card-title{font-size:.8rem;color:#334155;font-weight:700;margin-bottom:5px;line-height:1.35}
+    .m-card-match{font-size:.88rem;font-weight:900;color:#1e3a8a;background:#eff6ff;border-left:3px solid #2563eb;padding:6px 8px;border-radius:6px;margin-bottom:6px;line-height:1.35}
+    .m-card.completed .m-card-match{color:#0f172a;background:#f1f5f9;border-left-color:#64748b}
+    .m-card-venue{font-size:.77rem;color:#475569;margin-bottom:4px;line-height:1.35}
+    .m-card-extra{font-size:.74rem;color:#64748b;margin-top:4px;border-top:1px dashed #e2e8f0;padding-top:5px}
+    .m-card-extra summary{cursor:pointer;color:#1d4ed8;font-weight:700}
     #tbl th:nth-child(1){width:100px} #tbl th:nth-child(2){width:135px}
     #tbl th:nth-child(3){width:134px} #tbl th:nth-child(4){width:100px}
     #tbl th:nth-child(5){width:110px} #tbl th:nth-child(6){width:130px}
@@ -68,11 +83,18 @@
       table{min-width:1010px}
       th,td{padding:7px 6px;font-size:.74rem}
     }
-    @media(max-width:700px){
-      .wrap{padding:8px}
-      .tablebox{border-radius:8px}
-      table{min-width:1010px}
-      th,td{padding:6px 5px;font-size:.72rem}
+    @media(max-width:768px){
+      .wrap{padding:8px 10px 24px}
+      h1{font-size:1.08rem;gap:0}
+      h1 .title-link{display:block;width:100%;font-size:1.12rem;margin-bottom:6px}
+      h1 .title-sep{display:none}
+      .top-tab{flex:1 1 auto;text-align:center;font-size:.86rem;padding:7px 8px;border:1px solid #cbd5e1;border-radius:8px;margin-right:6px;background:#f8fafc}
+      .top-tab:last-of-type{margin-right:0}
+      .top-tab.active{background:#eff6ff;border-color:#2563eb;border-bottom:2px solid #2563eb;color:#1d4ed8}
+      .sub{display:none}
+      .mobile-controls{display:flex}
+      .tablebox{display:none}
+      .mobile-cards{display:flex}
     }
   </style>
 </head>
@@ -88,6 +110,17 @@
 
   </div>
   <div id="filterState" class="filter-state" role="status" aria-live="polite">正在載入賽程資料…</div>
+  <div class="mobile-controls" aria-label="手機版篩選列">
+    <select id="mSport" aria-label="篩選運動種類"><option value="">全部運動</option></select>
+    <select id="mStage" aria-label="篩選時程狀態">
+      <option value="">全部狀態</option>
+      <option value="upcoming">近期／未來</option>
+      <option value="pending">待公告</option>
+      <option value="past">已過日期</option>
+    </select>
+    <input id="mQ" type="search" placeholder="搜尋賽事、選手、場地…" aria-label="搜尋賽事、選手、場地">
+  </div>
+  <div id="mobileCards" class="mobile-cards" aria-live="polite"></div>
 
   <div class="tablebox" id="tableScroller">
     <table id="tbl">
@@ -317,6 +350,8 @@ function setActiveTab(tab){
   const stageSel=document.getElementById('stage');
   stageSel.value='';
   stageSel.disabled=isFin;
+  const mStageSel=document.getElementById('mStage');
+  if(mStageSel){mStageSel.value='';mStageSel.style.display=isFin?'none':'';}
   render();
 }
 function filtered(){
@@ -370,6 +405,27 @@ function render(){
     <td title="${esc(r.status||'-')}"><span class="status cell-brief">${esc(briefStatus(r.status||'-'))}</span></td>
     <td class="roster-cell">${rosterCell(r)}</td>
   </tr>`).join(''):`<tr><td colspan="9" class="empty">目前沒有符合條件的資料</td></tr>`;
+  const mobileHost=document.getElementById('mobileCards');
+  if(mobileHost){
+    mobileHost.innerHTML=data.length?data.map(r=>{
+      const done=isCompleted(r);
+      const rosterHtml=rosterCell(r);
+      const hasRoster=!rosterHtml.includes('名單待確認');
+      const rule=norm(r.advancement_rule);
+      const extra=(rule||hasRoster)?`<details class="m-card-extra"><summary>詳細資訊${hasRoster?'／出賽選手':''}</summary>${rule?`<div style="margin-top:4px">🏆 ${esc(rule)}</div>`:''}${hasRoster?`<div style="margin-top:4px">${rosterHtml}</div>`:''}</details>`:'';
+      return `<article class="m-card${done?' completed':''}">
+        <div class="m-card-top">
+          <span class="sport">${esc(sportLabel(r.sport))}</span>
+          <span class="status">${esc(briefStatus(r.status||'-'))}</span>
+        </div>
+        <div class="m-card-date">📅 ${esc(formatMatchDate(r.match_date)||'日期待確認')}</div>
+        <div class="m-card-title">${esc(briefTournament(r.tournament_name))} · ${esc(r.division||'組別待確認')}</div>
+        <div class="m-card-match">🎯 ${esc(r.opponents_draw||'對戰／籤位待確認')}</div>
+        <div class="m-card-venue">📍 ${esc(r.venue||'場地待確認')}</div>
+        ${extra}
+      </article>`;
+    }).join(''):'<div class="empty">目前沒有符合條件的資料</div>';
+  }
   requestAnimationFrame(updateHorizontalSlider)
 }
 // 報名表 115169781375：正式確認的羽球大會區間；無個別對戰時間。
@@ -392,7 +448,10 @@ function setRows(data){
  rows=ensureBadminton(Array.isArray(data)?data:[]);
  const sports=[...new Set(rows.map(r=>sportName(r.sport)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
  const current=document.getElementById('sport').value;
- document.getElementById('sport').innerHTML='<option value="">全部</option>'+sports.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
+ const sportOpts='<option value="">全部</option>'+sports.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
+ document.getElementById('sport').innerHTML=sportOpts;
+ const mSp=document.getElementById('mSport');
+ if(mSp){mSp.innerHTML='<option value="">全部運動</option>'+sports.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');if(sports.includes(current))mSp.value=current;}
  if(sports.includes(current))document.getElementById('sport').value=current;
  render();
 }
@@ -435,12 +494,16 @@ async function load(){
 
 document.getElementById('tabActive').addEventListener('click',()=>setActiveTab('active'));
 document.getElementById('tabFinished').addEventListener('click',()=>setActiveTab('finished'));
-document.getElementById('q').addEventListener('input',render);
-document.getElementById('sport').addEventListener('change',render);
+document.getElementById('q').addEventListener('input',e=>{const m=document.getElementById('mQ');if(m)m.value=e.target.value;render();});
+document.getElementById('sport').addEventListener('change',e=>{const m=document.getElementById('mSport');if(m)m.value=e.target.value;render();});
 document.getElementById('stage').addEventListener('change',e=>{
   if(e.target.value==='finished'){setActiveTab('finished');return;}
+  const m=document.getElementById('mStage');if(m)m.value=e.target.value;
   render();
 });
+document.getElementById('mQ')?.addEventListener('input',e=>{document.getElementById('q').value=e.target.value;render();});
+document.getElementById('mSport')?.addEventListener('change',e=>{document.getElementById('sport').value=e.target.value;render();});
+document.getElementById('mStage')?.addEventListener('change',e=>{document.getElementById('stage').value=e.target.value;render();});
 document.querySelectorAll('th[data-k]').forEach(th=>th.addEventListener('click',()=>{
   const k=th.dataset.k;
   if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1}
