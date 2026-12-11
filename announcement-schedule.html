@@ -61,17 +61,15 @@
     .m-card{border:1px solid #dbe3ee;border-radius:12px;padding:10px 12px;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.05)}
     .m-card.completed{background:#f8fafc;border-color:#e2e8f0}
     .m-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap}
-    .m-card-date{font-size:.86rem;font-weight:900;color:#0f172a;margin-bottom:3px;display:flex;align-items:center;gap:5px}
+    .m-card-date-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}
+    .m-card-date{font-size:.86rem;font-weight:900;color:#0f172a;display:flex;align-items:center;gap:5px;min-width:0}
+    .m-detail-btn{background:none;border:0;padding:2px 4px;margin:0;color:#2563eb;font-size:.73rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
     .m-card-title{font-size:.8rem;color:#334155;font-weight:700;margin-bottom:5px;line-height:1.35}
     .m-card-match{font-size:.88rem;font-weight:900;color:#1e3a8a;background:#eff6ff;border-left:3px solid #2563eb;padding:6px 8px;border-radius:6px;margin-bottom:6px;line-height:1.35}
     .m-card.completed .m-card-match{color:#0f172a;background:#f1f5f9;border-left-color:#64748b}
     .m-card-venue{font-size:.77rem;color:#475569;margin-bottom:2px;line-height:1.35}
-    .m-card-extra{font-size:.74rem;color:#64748b;margin-top:2px}
-    .m-card-extra summary{cursor:pointer;color:#2563eb;font-weight:700;text-align:right;list-style:none;font-size:.73rem;user-select:none}
-    .m-card-extra summary::-webkit-details-marker{display:none}
-    .m-card-extra summary::before{content:'▸ ';font-size:.7rem}
-    .m-card-extra[open] summary::before{content:'▾ '}
-    .m-card-extra-body{margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0;text-align:left}
+    .m-card-extra-body{display:none;font-size:.74rem;color:#64748b;margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0;text-align:left}
+    .m-card-extra-body.open{display:block}
     #tbl.hide-venue th:nth-child(5),#tbl.hide-venue td:nth-child(5){display:none}
     #tbl th:nth-child(1){width:100px} #tbl th:nth-child(2){width:135px}
     #tbl th:nth-child(3){width:134px} #tbl th:nth-child(4){width:100px}
@@ -391,6 +389,13 @@ function filtered(){
     return norm(av).localeCompare(norm(bv),'zh-Hant',{numeric:true})*sortDir
   })
 }
+function toggleMobileDetail(btn){
+  const body=btn.closest('.m-card')?.querySelector('.m-card-extra-body');
+  if(!body)return;
+  const open=body.classList.toggle('open');
+  btn.setAttribute('aria-expanded',String(open));
+  btn.textContent=btn.textContent.replace(/^[▸▾]/,open?'▾':'▸');
+}
 function render(){
   const finishedTotal=rows.filter(isCompleted).length;
   const activeTotal=rows.length-finishedTotal;
@@ -418,18 +423,23 @@ function render(){
       const rosterHtml=rosterCell(r);
       const hasRoster=!rosterHtml.includes('名單待確認');
       const rule=norm(r.advancement_rule);
-      const extra=(rule||hasRoster)?`<details class="m-card-extra"><summary>詳細資訊${hasRoster?'／選手':''}</summary><div class="m-card-extra-body">${rule?`<div>🏆 ${esc(rule)}</div>`:''}${hasRoster?`<div style="margin-top:4px">${rosterHtml}</div>`:''}</div></details>`:'';
+      const hasExtra=Boolean(rule||hasRoster);
+      const detailBtn=hasExtra?`<button type="button" class="m-detail-btn" onclick="toggleMobileDetail(this)" aria-expanded="false">▸ 詳細資訊${hasRoster?'／選手':''}</button>`:'';
+      const extraBody=hasExtra?`<div class="m-card-extra-body">${rule?`<div>🏆 ${esc(rule)}</div>`:''}${hasRoster?`<div style="margin-top:4px">${rosterHtml}</div>`:''}</div>`:'';
       const venueHtml=done?'':`<div class="m-card-venue">📍 ${esc(r.venue||'場地待確認')}</div>`;
       return `<article class="m-card${done?' completed':''}">
         <div class="m-card-top">
           <span class="sport">${esc(sportLabel(r.sport))}</span>
           <span class="status">${esc(briefStatus(r.status||'-'))}</span>
         </div>
-        <div class="m-card-date">📅 ${esc(formatMatchDate(r.match_date)||'日期待確認')}</div>
+        <div class="m-card-date-row">
+          <div class="m-card-date">📅 ${esc(formatMatchDate(r.match_date)||'日期待確認')}</div>
+          ${detailBtn}
+        </div>
         <div class="m-card-title">${esc(briefTournament(r.tournament_name))} · ${esc(r.division||'組別待確認')}</div>
         <div class="m-card-match">🎯 ${esc(r.opponents_draw||'對戰／籤位待確認')}</div>
         ${venueHtml}
-        ${extra}
+        ${extraBody}
       </article>`;
     }).join(''):'<div class="empty">目前沒有符合條件的資料</div>';
   }
