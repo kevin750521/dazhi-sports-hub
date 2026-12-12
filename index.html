@@ -3257,7 +3257,30 @@
     function renderResultsOverview(){
       const all=collectAwardResults();
       const host=document.getElementById('contentContainer');
-      host.innerHTML='<section style="padding:12px 0"><h2 style="margin:0 0 8px;color:#173f76">🥇 比賽成績統整</h2>'+
+      host.innerHTML='<style>'
+        +'.res-hl-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:.74rem;font-weight:900;white-space:nowrap}'
+        +'.res-hl-badge.gold{background:#fef3c7;color:#92400e;border:1px solid #f59e0b}'
+        +'.res-hl-badge.silver{background:#e2e8f0;color:#334155;border:1px solid #94a3b8}'
+        +'.res-hl-badge.bronze{background:#ffedd5;color:#9a3412;border:1px solid #fb923c}'
+        +'.res-hl-badge.honor{background:#d1fae5;color:#065f46;border:1px solid #10b981}'
+        +'.res-m-cards{display:none;flex-direction:column;gap:8px}'
+        +'.res-m-card{border:1px solid #dbe3ee;border-radius:12px;padding:10px 12px;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.05)}'
+        +'.res-m-card.gold{background:#fffbeb;border-color:#f59e0b;border-left:4px solid #d97706}'
+        +'.res-m-card.silver{background:#f8fafc;border-color:#94a3b8;border-left:4px solid #64748b}'
+        +'.res-m-card.bronze{background:#fff7ed;border-color:#fb923c;border-left:4px solid #ea580c}'
+        +'.res-m-card.honor{background:#f0fdf4;border-color:#34d399;border-left:4px solid #059669}'
+        +'.res-m-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap}'
+        +'.res-m-sport{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:800;background:#eff6ff;color:#1d4ed8;border:1px solid #dbeafe}'
+        +'.res-m-date-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}'
+        +'.res-m-date{font-size:.82rem;font-weight:800;color:#0f172a}'
+        +'.res-m-src-btn{background:none;border:0;padding:2px 4px;color:#2563eb;font-size:.72rem;font-weight:700;cursor:pointer;white-space:nowrap}'
+        +'.res-m-title{font-size:.78rem;color:#334155;font-weight:700;margin-bottom:5px;line-height:1.35}'
+        +'.res-m-athlete{font-size:.88rem;font-weight:900;color:#0f172a;background:rgba(255,255,255,.75);border-left:3px solid #2563eb;padding:5px 8px;border-radius:6px;line-height:1.35}'
+        +'.res-m-src{display:none;font-size:.72rem;color:#64748b;margin-top:6px;padding-top:5px;border-top:1px dashed #cbd5e1}'
+        +'.res-m-src.open{display:block}'
+        +'@media(max-width:768px){#resultTableWrap{display:none}#resultMobileCards{display:flex}#resultKpis{grid-template-columns:repeat(3,1fr)!important;gap:6px!important;margin:10px 0!important}#resultKpis>div{padding:8px 10px!important}#resultKpis strong{font-size:1.25rem!important}}'
+        +'</style>'
+        +'<section style="padding:12px 0"><h2 style="margin:0 0 8px;color:#173f76">🥇 比賽成績統整</h2>'+
         '<p style="color:#64748b;font-size:.83rem">自動彙整雲端已完賽的最終名次及其他成績；籃球單場比分不列入此表，仍保留在出賽賽程。</p>'+
         '<div id="resultKpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:15px 0"></div>'+
         '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'+
@@ -3266,7 +3289,8 @@
         '<select id="resultTournament" style="flex:1;min-width:135px;padding:9px;border:1px solid #cbd5e1;border-radius:8px"><option value="">全部賽事</option></select>'+
         '<select id="resultRank" style="min-width:115px;padding:9px;border:1px solid #cbd5e1;border-radius:8px"><option value="">全部名次</option><option value="1">冠軍</option><option value="2">亞軍</option><option value="3">季軍</option><option value="4-8">第四至八名</option><option value="other">其他成績</option></select></div>'+
         '<div id="resultCount" style="font-size:.8rem;color:#64748b;margin-bottom:8px"></div>'+
-        '<div style="overflow-x:auto;border:1px solid #dbe3ee;border-radius:10px;background:#fff"><table style="width:100%;min-width:900px;border-collapse:collapse;font-size:.82rem"><thead><tr style="background:#f1f5f9;text-align:left;color:#334155">'+
+        '<div id="resultMobileCards" class="res-m-cards"></div>'+
+        '<div id="resultTableWrap" style="overflow-x:auto;border:1px solid #dbe3ee;border-radius:10px;background:#fff"><table style="width:100%;min-width:900px;border-collapse:collapse;font-size:.82rem"><thead><tr style="background:#f1f5f9;text-align:left;color:#334155">'+
         ['運動種類','賽事名稱','組別／項目','選手／隊伍','成績／名次','比賽日期','來源'].map(x=>'<th style="padding:10px">'+x+'</th>').join('')+
         '</tr></thead><tbody id="resultBody"></tbody></table></div></section>';
       const sport=document.getElementById('resultSport'),tournament=document.getElementById('resultTournament');
@@ -3287,11 +3311,36 @@
         document.getElementById('resultKpis').innerHTML=items.map(([label,num])=>
           '<div style="padding:13px;background:#fff;border:1px solid #dbe3ee;border-radius:10px"><div style="font-size:.75rem;color:#64748b">'+label+'</div><strong style="font-size:1.6rem;color:#173f76">'+num+'</strong></div>').join('');
         document.getElementById('resultCount').textContent='顯示 '+list.length+' 筆／共 '+all.length+' 筆已登錄成績';
-        document.getElementById('resultBody').innerHTML=list.length?list.map(r=>
-          '<tr style="border-top:1px solid #e2e8f0">'+
-          [r.sport,r.name,r.division,r.athlete,r.rank||r.score,r.date,r.source].map((v,i)=>
-            '<td style="padding:10px;'+(i===4?'font-weight:800;color:#1d4ed8':'')+'">'+resultEscape(v)+'</td>').join('')+'</tr>').join(''):
+        const rankMeta=r=>{
+          const n=resultRankNumber(r.rank);
+          const lbl=r.rank||r.score||'已完賽';
+          if(n===1)return {cls:'gold',text:'🥇 '+lbl};
+          if(n===2)return {cls:'silver',text:'🥈 '+lbl};
+          if(n===3)return {cls:'bronze',text:'🥉 '+lbl};
+          if(n>=4&&n<=8)return {cls:'honor',text:'🏅 '+lbl};
+          return {cls:'honor',text:'🏅 '+lbl};
+        };
+        document.getElementById('resultBody').innerHTML=list.length?list.map(r=>{
+          const rm=rankMeta(r);
+          return '<tr style="border-top:1px solid #e2e8f0">'+
+          [r.sport,r.name,r.division,r.athlete,'',r.date,r.source].map((v,i)=>
+            i===4?'<td style="padding:10px"><span class="res-hl-badge '+rm.cls+'">'+resultEscape(rm.text)+'</span></td>'
+            :'<td style="padding:10px">'+resultEscape(v)+'</td>').join('')+'</tr>';
+        }).join(''):
           '<tr><td colspan="7" style="text-align:center;padding:25px;color:#64748b">目前沒有符合條件的成績紀錄</td></tr>';
+        document.getElementById('resultMobileCards').innerHTML=list.length?list.map(r=>{
+          const rm=rankMeta(r);
+          const hasSrc=Boolean(r.source&&r.source!=='-');
+          return '<article class="res-m-card '+rm.cls+'">'
+            +'<div class="res-m-top"><span class="res-m-sport">'+resultEscape(r.sport)+'</span><span class="res-hl-badge '+rm.cls+'">'+resultEscape(rm.text)+'</span></div>'
+            +'<div class="res-m-date-row"><div class="res-m-date">📅 '+resultEscape(r.date||'日期待核對')+'</div>'
+            +(hasSrc?'<button type="button" class="res-m-src-btn" onclick="var b=this.closest(\'.res-m-card\').querySelector(\'.res-m-src\');var o=b.classList.toggle(\'open\');this.textContent=o?\'▾ 詳細資訊\':\'▸ 詳細資訊\'">▸ 詳細資訊</button>':'')
+            +'</div>'
+            +'<div class="res-m-title">'+resultEscape(r.name)+' · '+resultEscape(r.division)+'</div>'
+            +'<div class="res-m-athlete">🎯 '+resultEscape(r.athlete)+'</div>'
+            +(hasSrc?'<div class="res-m-src">📄 來源：'+resultEscape(r.source)+'</div>':'')
+            +'</article>';
+        }).join(''):'<div style="text-align:center;padding:28px;color:#64748b;font-weight:700">目前沒有符合條件的成績紀錄</div>';
       };
       ['resultQuery','resultSport','resultTournament','resultRank'].forEach(id=>
         document.getElementById(id).addEventListener(id==='resultQuery'?'input':'change',update));
