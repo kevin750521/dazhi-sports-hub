@@ -395,9 +395,69 @@ def cleanup_old_table_tennis_range():
         print(f"Removed superseded Education Cup table tennis range id={row['id']}")
 
 
+def reconcile_education_cup_hard_tennis_schedule_and_results():
+    """Align Education Cup hard-court tennis dates to the revised 11/10-11/13 schedule PDF and deduplicate rows."""
+    tournament = "臺北市115學年度教育盃中學網球錦標賽"
+    rows = [r for r in fetch_all("schedules") if str(r.get("tournament_name", "")).strip() == tournament]
+
+    # 1) Remove superseded 11/09 summary row (all hard-court team ties ran on 11/10 per revised schedule PDF).
+    for row in rows:
+        if date_base(row.get("match_date", "")) == "115/11/09" and "硬式" in str(row.get("division", "")):
+            rid = urllib.parse.quote(str(row["id"]), safe="")
+            request("DELETE", f"schedules?id=eq.{rid}", None, {"Prefer": "return=minimal"})
+            print(f"Removed superseded 115/11/09 hard-court tennis summary id={row['id']}")
+
+    # 2) Align 11/10, 11/11, 11/12 daily summary divisions to the revised schedule PDF.
+    summary_division_by_date = {
+        "115/11/10": "硬式｜國男甲、國女甲、高男甲、高女甲｜團體賽",
+        "115/11/11": "硬式｜國男甲、國女甲、高男甲、高女甲｜單打",
+        "115/11/12": "硬式｜國男甲、國女甲、高男甲、高女甲｜雙打",
+    }
+    for row in rows:
+        base = date_base(row.get("match_date", ""))
+        div = str(row.get("division", "")).strip()
+        if base in summary_division_by_date and div.startswith("硬式｜"):
+            target_div = summary_division_by_date[base]
+            if div != target_div:
+                rid = urllib.parse.quote(str(row["id"]), safe="")
+                request("PATCH", f"schedules?id=eq.{rid}", {"division": target_div}, {"Prefer": "return=minimal"})
+                print(f"Updated hard-court summary division id={row['id']} ({base}) -> {target_div}")
+
+    # 3) Match exact competition dates onto existing hard-court result records and deduplicate.
+    target_dates = {
+        "硬式網球｜高中男子甲組團體賽": "115/11/10",
+        "硬式網球｜高中女子甲組團體賽": "115/11/10",
+        "硬式網球｜高中男子甲組個人單打（曾○謙）": "115/11/11",
+        "硬式網球｜國中女子甲組個人單打（李○瑾）": "115/11/11",
+        "硬式網球｜高中男子甲組個人單打（王○元）": "115/11/11",
+        "硬式網球｜高中男子甲組雙打（陳○宇／藍○翔）": "115/11/12",
+        "硬式網球｜高中男子甲組雙打（呂○霆／徐○原）": "115/11/12",
+    }
+    for division, target_date in target_dates.items():
+        matches = [r for r in rows if str(r.get("division", "")).strip() == division]
+        if not matches:
+            continue
+        matches.sort(key=lambda r: (
+            "並列第五" in str(r.get("opponents_draw", "")),
+            "並列第五" in str(r.get("status", "")),
+            date_base(r.get("match_date", "")) == target_date,
+            -(int(r["id"]) if str(r.get("id", "")).isdigit() else 0),
+        ), reverse=True)
+        keep = matches[0]
+        if date_base(keep.get("match_date", "")) != target_date:
+            rid = urllib.parse.quote(str(keep["id"]), safe="")
+            request("PATCH", f"schedules?id=eq.{rid}", {"match_date": target_date}, {"Prefer": "return=minimal"})
+            print(f"Matched date for {division} id={keep['id']} -> {target_date}")
+        for dup in matches[1:]:
+            rid = urllib.parse.quote(str(dup["id"]), safe="")
+            request("DELETE", f"schedules?id=eq.{rid}", None, {"Prefer": "return=minimal"})
+            print(f"Deleted duplicate hard-court tennis row id={dup['id']} ({division})")
+
+
 with open(DATA_FILE, "r", encoding="utf-8") as f:
     data = json.load(f)
 
+reconcile_education_cup_hard_tennis_schedule_and_results()
 sync_table("tournaments", data.get("tournaments", []))
 sync_table("schedules", data.get("schedules", []))
 cleanup_known_basketball_division_error()

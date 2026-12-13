@@ -261,9 +261,8 @@ const publicRoster={
  }
 };
 const tennisDayGroups={
- '115/11/09':[['國男甲團體','hard','jBTeam'],['國女甲團體','hard','jGTeam'],['高男甲團體','hard','hBTeam'],['高女甲團體','hard','hGTeam']],
- '115/11/10':[['國男甲團體','hard','jBTeam'],['國女甲團體','hard','jGTeam'],['國男甲單打','hard','jBSingle'],['高男甲單打','hard','hBSingle'],['高女甲單打','hard','hGSingle']],
- '115/11/11':[['國男甲單打','hard','jBSingle'],['國女甲單打','hard','jGSingle'],['高男甲單打','hard','hBSingle'],['國男甲雙打','hard','jBDouble'],['國女甲雙打','hard','jGDouble'],['高男甲雙打','hard','hBDouble']],
+ '115/11/10':[['國男甲團體','hard','jBTeam'],['國女甲團體','hard','jGTeam'],['高男甲團體','hard','hBTeam'],['高女甲團體','hard','hGTeam']],
+ '115/11/11':[['國男甲單打','hard','jBSingle'],['國女甲單打','hard','jGSingle'],['高男甲單打','hard','hBSingle'],['高女甲單打','hard','hGSingle']],
  '115/11/12':[['國男甲雙打','hard','jBDouble'],['國女甲雙打','hard','jGDouble'],['高男甲雙打','hard','hBDouble']],
  '115/11/13':[['高中甲混雙','hard','hMixed']],
  '115/11/16':[['國男團體','soft','jBTeam'],['國女團體','soft','jGTeam'],['高男團體','soft','hBTeam'],['高女團體','soft','hGTeam'],['國男單打','soft','jBSingle'],['高男單打','soft','hBSingle'],['高女單打','soft','hGSingle']],
@@ -271,11 +270,20 @@ const tennisDayGroups={
 };
 function rosterGroups(r){
  const name=norm(r.tournament_name),date=norm(r.match_date).split(' ')[0];
+ if(name.includes('教育盃')&&name.includes('網球')&&norm(r.division).startsWith('硬式網球｜')&&norm(r.division).includes('團體賽')){
+   const group=norm(r.division).includes('高中男子')?'hBTeam':norm(r.division).includes('高中女子')?'hGTeam':norm(r.division).includes('國中男子')?'jBTeam':norm(r.division).includes('國中女子')?'jGTeam':null;
+   if(group)return [{label:norm(r.division).replace('硬式網球｜',''),text:publicRoster.hard[group]}];
+ }
+ if(name.includes('教育盃')&&name.includes('網球')&&norm(r.division).startsWith('硬式網球｜')&&norm(r.division).includes('個人單打')){
+   const match=norm(r.division).match(/（([^）]+)）/);
+   const placement=norm(r.status).match(/第[一二三四五六七八12345678]名|冠軍|亞軍|季軍|殿軍/);
+   if(match)return [{label:norm(r.division).split('（')[0].replace('硬式網球｜',''),text:match[1]+(placement?'（'+placement[0]+'）':'')}];
+ }
  if(name.includes('教育盃')&&name.includes('網球')&&norm(r.division).includes('高男')&&norm(r.division).includes('雙打')&&norm(r.division).includes('陳○宇')){
-   return [{label:'高中男子甲組雙打',text:'陳○宇／藍○翔（成績待補）'}];
+   return [{label:'高中男子甲組雙打',text:'陳○宇／藍○翔（並列第五名）'}];
  }
  if(name.includes('教育盃')&&name.includes('網球')&&norm(r.division).includes('高男')&&norm(r.division).includes('雙打')&&norm(r.division).includes('呂○霆')){
-   return [{label:'高中男子甲組雙打',text:'呂○霆／徐○原（成績待補）'}];
+   return [{label:'高中男子甲組雙打',text:'呂○霆／徐○原（並列第五名）'}];
  }
  if(name.includes('教育盃')&&name.includes('網球')&&norm(r.division).includes('王○元')){
    return [{label:'高中男子甲組單打',text:'王○元（第五名）'}];
