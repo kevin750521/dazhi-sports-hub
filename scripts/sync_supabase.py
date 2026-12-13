@@ -454,10 +454,65 @@ def reconcile_education_cup_hard_tennis_schedule_and_results():
             print(f"Deleted duplicate hard-court tennis row id={dup['id']} ({division})")
 
 
+def reconcile_soft_tennis_dates_and_wushu_name():
+    """Set undated Education Cup tennis matches to 115/11/13 and standardize Wushu athlete name to 黃○菡."""
+    rows = fetch_all("schedules")
+
+    # 1) Update undated Education Cup tennis schedule rows ("確切日期待核對") to 115/11/13.
+    tennis_name = "臺北市115學年度教育盃中學網球錦標賽"
+    for row in rows:
+        if str(row.get("tournament_name", "")).strip() != tennis_name:
+            continue
+        if str(row.get("match_date", "")).strip() == "確切日期待核對":
+            rid = urllib.parse.quote(str(row["id"]), safe="")
+            adv = str(row.get("advancement_rule", "")).replace(
+                "個別出賽日期、對戰及比分待正式成績單核對",
+                "比賽日期登記為115/11/13；個別對戰及比分待正式成績單核對",
+            )
+            request(
+                "PATCH",
+                f"schedules?id=eq.{rid}",
+                {"match_date": "115/11/13", "advancement_rule": adv},
+                {"Prefer": "return=minimal"},
+            )
+            print(f"Updated undated tennis match id={row['id']} ({row.get('division')}) -> 115/11/13")
+
+    # 2) Force-update completed Wushu schedule rows (sync_table skips status updates on 已完賽 rows).
+    wushu_name = "臺北市115學年度教育盃中等學校武術錦標賽"
+    for row in rows:
+        if str(row.get("tournament_name", "")).strip() != wushu_name:
+            continue
+        div = str(row.get("division", "")).strip()
+        rid = urllib.parse.quote(str(row["id"]), safe="")
+        if div == "高中女子組｜傳統短兵器（刀劍含雙手把）、傳統南拳第二類（閩粵長橋大馬類）；2人4項":
+            request(
+                "PATCH",
+                f"schedules?id=eq.{rid}",
+                {
+                    "opponents_draw": "黃○菡、鍾○帆各報2項；個別出賽時間及籤位待公告",
+                    "status": "已完賽｜成績：大直高中高中女子組傳統南拳第二類第二名（黃○菡）｜晉級：不適用",
+                },
+                {"Prefer": "return=minimal"},
+            )
+            print(f"Updated Wushu summary schedule id={row['id']} to 黃○菡")
+        elif div == "個人｜傳統南拳第二類（高中女子組）":
+            request(
+                "PATCH",
+                f"schedules?id=eq.{rid}",
+                {
+                    "opponents_draw": "黃○菡（大直高中）",
+                    "advancement_rule": "正式總成績表第3頁序號37：高中女子組傳統南拳第二類第二名（依官方總成績表公告姓名黃○菡為準）。",
+                },
+                {"Prefer": "return=minimal"},
+            )
+            print(f"Updated Wushu result schedule id={row['id']} to 黃○菡")
+
+
 with open(DATA_FILE, "r", encoding="utf-8") as f:
     data = json.load(f)
 
 reconcile_education_cup_hard_tennis_schedule_and_results()
+reconcile_soft_tennis_dates_and_wushu_name()
 sync_table("tournaments", data.get("tournaments", []))
 sync_table("schedules", data.get("schedules", []))
 cleanup_known_basketball_division_error()
