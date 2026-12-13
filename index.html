@@ -3251,6 +3251,15 @@
       if(!m)return 0;
       return ({一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8})[m[1]]||Number(m[1])||0;
     }
+    function resultDateKey(dateStr){
+      const s=String(dateStr||'').trim();
+      if(!s||/待核對|待確認|待公告|未定/.test(s))return 0;
+      const m=s.match(/^(\d{2,4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+      if(!m)return 0;
+      let y=Number(m[1]);
+      if(y<1911)y+=1911;
+      return y*10000+Number(m[2])*100+Number(m[3]);
+    }
     function resultEscape(v){
       return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
@@ -3304,7 +3313,12 @@
           return (!q||[r.sport,r.name,r.division,r.athlete,r.rank,r.score].join(' ').toLowerCase().includes(q))
           &&(!sport.value||r.sport===sport.value)&&(!tournament.value||r.name===tournament.value)
           &&(!rank||(rank==='4-8'?n>=4&&n<=8:rank==='other'?!n:n===Number(rank)));
-        }).sort((a,b)=>b.date.localeCompare(a.date,'zh-Hant',{numeric:true})||a.name.localeCompare(b.name,'zh-Hant'));
+        }).sort((a,b)=>{
+          const ka=resultDateKey(a.date),kb=resultDateKey(b.date);
+          if(!ka!==!kb)return ka?-1:1;
+          if(ka!==kb)return kb-ka;
+          return b.date.localeCompare(a.date,'zh-Hant',{numeric:true})||a.name.localeCompare(b.name,'zh-Hant')||a.division.localeCompare(b.division,'zh-Hant')||a.athlete.localeCompare(b.athlete,'zh-Hant');
+        });
         const items=[['已登錄成績',list.length],['冠軍',list.filter(x=>resultRankNumber(x.rank)===1).length],
           ['亞軍',list.filter(x=>resultRankNumber(x.rank)===2).length],['季軍',list.filter(x=>resultRankNumber(x.rank)===3).length],
           ['第四至八名',list.filter(x=>resultRankNumber(x.rank)>=4&&resultRankNumber(x.rank)<=8).length]];
