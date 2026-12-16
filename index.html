@@ -3222,24 +3222,26 @@
 
 
     function collectAwardResults(){
-      const seen=new Set(),out=[];
+      const out=[];
       schedules.forEach(r=>{
         const status=String(r.status||''),division=String(r.division||''),name=String(r.tournament_name||'');
-        if(!/已完賽|已結束/.test(status))return;
-        if(!/個人|單打|雙打|團體賽|決賽|量級|鈍劍/.test(division))return;
-        if(/、.*(團體|單打)|各組|全部|場序|；/.test(division))return;
-        const text=[status,r.opponents_draw,r.advancement_rule].join(' ');
+        if(status.includes('不追蹤'))return;
+        if(!/已完賽|已結束|比賽結束/.test(status))return;
+        const text=[status,r.opponents_draw].join(' ');
         const m=text.match(/第[一二三四五六七八12345678]名|冠軍|亞軍|季軍|殿軍/);
         const score=status.match(/成績[：:]([^｜]+)/);
-        // 籃球的 31:45、32:36 等是「單場比分」，不應列入成績統整。
-        // 只保留已確認的賽事最終名次（例如高女乙組冠軍、國女乙組第四名），
-        // 單場比分仍完整保存在「大直出賽賽程」，供比賽紀錄查閱。
-        if(/籃球/.test(String(r.sport||'')+' '+name) && !m)return;
-        if(!m&&!score)return;
-        const key=[name,division,m?m[0]:score[1]].join('|');
-        if(seen.has(key))return;seen.add(key);
-        out.push({sport:String(r.sport||''),name,division,athlete:String(r.opponents_draw||''),
-          rank:m?m[0]:'',score:score?score[1].trim():'',date:String(r.match_date||''),
+        const opp=String(r.opponents_draw||'');
+        let isWin=false;
+        const vsParts=opp.split(/\s*vs\.?\s*/i);
+        const sm=status.match(/成績[：:]\s*(\d+)\s*[:：]\s*(\d+)/);
+        if(vsParts.length===2&&sm){
+          const a=Number(sm[1]),b=Number(sm[2]);
+          const l=vsParts[0].includes('大直'),ri=vsParts[1].includes('大直');
+          if((l&&!ri&&a>b)||(ri&&!l&&b>a))isWin=true;
+        }
+        out.push({sport:String(r.sport||''),name,division,athlete:opp,
+          rank:m?m[0]:'',score:score?score[1].trim():status.replace(/^已完賽[｜|]?/,'').trim()||'已完賽',
+          isWin,date:String(r.match_date||''),time:String(r.match_time||''),
           source:String(r.source_file||'')});
       });
       return out;
@@ -3290,7 +3292,7 @@
         +'@media(max-width:768px){#resultTableWrap{display:none}#resultMobileCards{display:flex}#resultKpis{grid-template-columns:repeat(3,1fr)!important;gap:6px!important;margin:10px 0!important}#resultKpis>div{padding:8px 10px!important}#resultKpis strong{font-size:1.25rem!important}}'
         +'</style>'
         +'<section style="padding:12px 0"><h2 style="margin:0 0 8px;color:#173f76">🥇 比賽成績統整</h2>'+
-        '<p style="color:#64748b;font-size:.83rem">自動彙整雲端已完賽的最終名次及其他成績；籃球單場比分不列入此表，仍保留在出賽賽程。</p>'+
+        '<p style="color:#64748b;font-size:.83rem">與公告頁「已完賽賽事及成績紀錄」同步，完整彙整所有已完賽名次與單場比分（依時間倒序，最近期顯示於最上端）。</p>'+
         '<div id="resultKpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:15px 0"></div>'+
         '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'+
         '<input id="resultQuery" type="search" placeholder="搜尋選手、賽事、組別" style="flex:2;min-width:180px;padding:9px;border:1px solid #cbd5e1;border-radius:8px">'+
@@ -3332,7 +3334,8 @@
           if(n===2)return {cls:'silver',text:'🥈 '+lbl};
           if(n===3)return {cls:'bronze',text:'🥉 '+lbl};
           if(n>=4&&n<=8)return {cls:'honor',text:'🏅 '+lbl};
-          return {cls:'honor',text:'🏅 '+lbl};
+          if(r.isWin)return {cls:'honor',text:'🏆 大直勝｜'+lbl};
+          return {cls:'',text:lbl};
         };
         document.getElementById('resultBody').innerHTML=list.length?list.map(r=>{
           const rm=rankMeta(r);
