@@ -54,6 +54,7 @@ module.exports = (req, res) => {
 
     const all = Array.isArray(window.schedules) ? window.schedules : (typeof schedules !== 'undefined' ? schedules : []);
     const precise = all
+      .filter(s => !String(s.status || '').includes('不追蹤'))
       .map(s => ({ s, p: rocDateParts(s.match_date) }))
       .filter(x => x.p && (
         (String(x.s.match_time || '').trim() && !/待公告|待抽籤|待排定|待確認/.test(String(x.s.match_time || '')))

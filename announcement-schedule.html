@@ -400,10 +400,12 @@ function setActiveTab(tab){
   document.getElementById('tbl')?.classList.toggle('hide-venue',isFin);
   render();
 }
+function isUntracked(r){return norm(r.status).includes('不追蹤')}
 function filtered(){
   const q=norm(document.getElementById('q').value).toLowerCase();
   const sp=document.getElementById('sport').value,stage=document.getElementById('stage').value;
   return rows.filter(r=>{
+    if(isUntracked(r))return false;
     const done=isCompleted(r);
     if(activeTab==='finished'&&!done)return false;
     if(activeTab==='active'&&done)return false;
@@ -439,8 +441,9 @@ function toggleMobileDetail(btn){
   btn.textContent=btn.textContent.replace(/^[▸▾]/,open?'▾':'▸');
 }
 function render(){
-  const finishedTotal=rows.filter(isCompleted).length;
-  const activeTotal=rows.length-finishedTotal;
+  const trackedRows=rows.filter(r=>!isUntracked(r));
+  const finishedTotal=trackedRows.filter(isCompleted).length;
+  const activeTotal=trackedRows.length-finishedTotal;
   document.getElementById('cntActive').textContent=String(activeTotal);
   document.getElementById('cntFinished').textContent=String(finishedTotal);
   const data=filtered();
